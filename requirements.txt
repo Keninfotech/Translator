@@ -1,0 +1,17 @@
+fastapi==0.111.0
+uvicorn==0.30.1
+pydantic==2.13.4
+torch==2.11.0
+transformers==4.40.0
+accelerate==1.13.0
+huggingface-hub==0.36.2
+# indictranstoolkit==1.1.1
+sentencepiece==0.2.1
+
+# Required by the local IndicTrans models/tooling.
+# Keeping these explicit avoids install-time surprises across environments.
+indic-nlp-library-itt==0.1.1
+sacremoses==0.1.1
+tokenizers==0.19.1
+safetensors==0.7.0
+soundfile==0.12.1

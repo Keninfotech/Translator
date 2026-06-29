@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clinic Translation Portal | Translation Workspace</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body data-theme="light" data-page="workspace">
+  <div class="app-shell">
+    <aside class="nav-rail card">
+      <div class="nav-top">
+        <div class="brand-block">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" role="img" focusable="false">
+              <path d="M19 14a7 7 0 1 1-14 0c0-3.3 2.2-6 5.2-6.8A4 4 0 0 1 18 9v5Z" fill="currentColor" opacity=".18"></path>
+              <path d="M9 2.8A4.2 4.2 0 0 1 18.2 7H19a2 2 0 0 1 2 2v5a9 9 0 1 1-18 0c0-4 2.6-7.3 6.2-8.4C9.1 4.7 9 3.8 9 2.8Zm3 4.2c-3.9 0-7 3.1-7 7a7 7 0 0 0 14 0V9h-1.5a1 1 0 0 1-1-1V7a2.2 2.2 0 0 0-4.5 0 1 1 0 1 1-2 0A4.2 4.2 0 0 1 12 7Zm.8 4.2h-1.6v1.9H9.3v1.6h1.9v1.9h1.6v-1.9h1.9v-1.6h-1.9v-1.9Z" fill="currentColor"></path>
+            </svg>
+          </div>
+          <div>
+            <p class="eyebrow">Clinic AI</p>
+            <h1>Translation Portal</h1>
+          </div>
+        </div>
+        <p class="nav-caption">This is the live workspace: translate back and forth, save everything automatically, and print a complete patient report.</p>
+      </div>
+
+      <nav class="rail-nav" aria-label="Primary">
+        <a class="rail-btn" href="/dashboard">
+          <span class="rail-btn-icon">DB</span>
+          <span>
+            <strong>Dashboard</strong>
+            <small>Search sessions and review activity</small>
+          </span>
+        </a>
+        <a class="rail-btn" href="/consultation">
+          <span class="rail-btn-icon">NC</span>
+          <span>
+            <strong>New Consultation</strong>
+            <small>Start or resume a patient visit</small>
+          </span>
+        </a>
+        <a class="rail-btn active" href="/workspace">
+          <span class="rail-btn-icon">TW</span>
+          <span>
+            <strong>Workspace</strong>
+            <small>Translate, speak, save, and print</small>
+          </span>
+        </a>
+        <button class="rail-btn" type="button" id="printNavBtn">
+          <span class="rail-btn-icon">PDF</span>
+          <span>
+            <strong>Print PDF</strong>
+            <small>Export the active patient report</small>
+          </span>
+        </button>
+      </nav>
+
+      <div class="nav-support card">
+        <p class="eyebrow">Live Session</p>
+        <p>Doctor notes, translation output, and conversation history all stay together for the active patient.</p>
+      </div>
+
+      <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true"></span>
+        <span id="themeToggleLabel">Dark mode</span>
+      </button>
+
+      <div class="rail-footer">
+        <p class="eyebrow">Translation Ready</p>
+        <p>Same language pipeline, better ergonomics for typing, speaking, reading, and printing.</p>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <header class="page-hero workspace-header card">
+        <div class="header-copy">
+          <p class="eyebrow">Clinical Translation Workspace</p>
+          <h2 id="workspaceTitle">Translation workspace locked</h2>
+          <p id="workspaceSubtitle">Start or resume a patient session from the consultation page to keep translations tied to the correct record.</p>
+        </div>
+        <div class="header-actions">
+          <div class="session-badge" id="sessionBadge">No patient selected</div>
+          <button class="secondary-btn" id="printReportBtn" type="button">Print PDF</button>
+        </div>
+      </header>
+
+      <section class="workspace-grid">
+        <div class="controls-column">
+          <section class="card controls-card">
+            <div class="section-header compact">
+              <div>
+                <p class="eyebrow">Doctor Controls</p>
+                <h3>Live translation</h3>
+              </div>
+              <div class="status-row" aria-label="System status">
+                <span class="status-chip" id="listeningStatus">Listening</span>
+                <span class="status-chip" id="translatingStatus">Translating</span>
+                <span class="status-chip" id="speakingStatus">Speaking</span>
+              </div>
+            </div>
+
+            <div class="role-toggle" role="tablist" aria-label="Speaker role">
+              <button class="role-btn active" id="roleDoctor" type="button">Doctor speaking</button>
+              <button class="role-btn" id="rolePatient" type="button">Patient speaking</button>
+            </div>
+
+            <div class="lang-grid">
+              <label class="field">
+                <span class="field-label">Source language</span>
+                <select id="srcLang"></select>
+              </label>
+              <button class="swap-btn" id="swapLangBtn" type="button" aria-label="Swap languages">Swap</button>
+              <label class="field">
+                <span class="field-label">Target language</span>
+                <select id="tgtLang"></select>
+              </label>
+            </div>
+
+            <div class="live-transcript" id="liveTranscript" hidden>
+              <div class="wave-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <span id="liveTranscriptText">Listening</span>
+            </div>
+
+            <label class="composer-field field">
+              <span class="field-label">Original speech or text</span>
+              <span class="field-hint">Type manually or use the microphone. Press Ctrl/Cmd + Enter to translate instantly.</span>
+              <textarea id="inputText" rows="6" placeholder="Type here or use the microphone to capture speech."></textarea>
+            </label>
+
+            <div class="composer-meta">
+              <span id="charCount">0 characters</span>
+              <span>Saved translations are added to the active patient automatically.</span>
+            </div>
+
+            <div class="action-row">
+              <button class="icon-btn mic-btn" id="micBtn" type="button">Start mic</button>
+              <button class="primary-btn" id="translateBtn" type="button">Translate for patient</button>
+              <button class="ghost-btn" id="clearBtn" type="button">Clear</button>
+            </div>
+
+            <div class="support-text" id="micSupportText" hidden>
+              Browser speech recognition is unavailable here. You can still type text and use the existing translation pipeline.
+            </div>
+          </section>
+
+          <section class="card result-card">
+            <div class="section-header compact">
+              <div>
+                <p class="eyebrow">Latest Output</p>
+                <h3>Translation preview</h3>
+              </div>
+              <div class="result-actions">
+                <button class="ghost-btn small" id="speakBtn" type="button" disabled>🔊 Speak</button>
+                <button class="ghost-btn small" id="copyBtn" type="button" disabled>Copy</button>
+              </div>
+            </div>
+            <div class="result-placeholder" id="resultPlaceholder">The translated output will appear here and be added to the active patient history automatically.</div>
+            <div class="result-body" id="resultBody" hidden>
+              <div class="result-text" id="resultText"></div>
+              <div class="result-meta" id="resultMeta"></div>
+            </div>
+          </section>
+
+          <section class="card notes-card">
+            <div class="section-header compact">
+              <div>
+                <p class="eyebrow">Doctor Notes</p>
+                <h3>Visit notes</h3>
+              </div>
+              <span class="save-indicator" id="notesStatus">Saved</span>
+            </div>
+            <label class="notes-field field">
+              <span class="field-label">Clinical notes</span>
+              <span class="field-hint">Add diagnosis context, instructions, follow-ups, or notes to include in the printed report.</span>
+              <textarea id="doctorNotes" rows="8" placeholder="Add diagnosis context, instructions, follow-ups, or notes to include in the printed report."></textarea>
+            </label>
+          </section>
+        </div>
+
+        <section class="card chat-card">
+          <div class="section-header section-header-stack">
+            <div>
+              <p class="eyebrow">Translation History</p>
+              <h2>Patient conversation timeline</h2>
+            </div>
+            <label class="search-field chat-search">
+              <span class="search-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false" role="img">
+                  <path d="M10.5 4a6.5 6.5 0 1 0 4.03 11.6l4.43 4.44 1.41-1.42-4.44-4.43A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="sr-only">Search conversation history</span>
+              <input id="conversationSearch" type="search" placeholder="Search by original text, translation, or language" />
+            </label>
+          </div>
+
+          <div class="chat-summary" id="chatSummary">
+            History is stored per patient and can be revisited later.
+          </div>
+
+          <div class="chat-history" id="chatHistory" aria-live="polite"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <section class="print-sheet" id="printSheet" aria-hidden="true"></section>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

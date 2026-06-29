@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clinic Translation Portal | New Consultation</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body data-theme="light" data-page="consultation">
+  <div class="app-shell">
+    <aside class="nav-rail card">
+      <div class="nav-top">
+        <div class="brand-block">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" role="img" focusable="false">
+              <path d="M19 14a7 7 0 1 1-14 0c0-3.3 2.2-6 5.2-6.8A4 4 0 0 1 18 9v5Z" fill="currentColor" opacity=".18"></path>
+              <path d="M9 2.8A4.2 4.2 0 0 1 18.2 7H19a2 2 0 0 1 2 2v5a9 9 0 1 1-18 0c0-4 2.6-7.3 6.2-8.4C9.1 4.7 9 3.8 9 2.8Zm3 4.2c-3.9 0-7 3.1-7 7a7 7 0 0 0 14 0V9h-1.5a1 1 0 0 1-1-1V7a2.2 2.2 0 0 0-4.5 0 1 1 0 1 1-2 0A4.2 4.2 0 0 1 12 7Zm.8 4.2h-1.6v1.9H9.3v1.6h1.9v1.9h1.6v-1.9h1.9v-1.6h-1.9v-1.9Z" fill="currentColor"></path>
+            </svg>
+          </div>
+          <div>
+            <p class="eyebrow">Clinic AI</p>
+            <h1>Translation Portal</h1>
+          </div>
+        </div>
+        <p class="nav-caption">Patient intake is separate here so the consultation handoff feels calmer and easier to use.</p>
+      </div>
+
+      <nav class="rail-nav" aria-label="Primary">
+        <a class="rail-btn" href="/dashboard">
+          <span class="rail-btn-icon">DB</span>
+          <span>
+            <strong>Dashboard</strong>
+            <small>Search sessions and review activity</small>
+          </span>
+        </a>
+        <a class="rail-btn active" href="/consultation">
+          <span class="rail-btn-icon">NC</span>
+          <span>
+            <strong>New Consultation</strong>
+            <small>Start or resume a patient visit</small>
+          </span>
+        </a>
+        <a class="rail-btn" href="/workspace">
+          <span class="rail-btn-icon">TW</span>
+          <span>
+            <strong>Workspace</strong>
+            <small>Translate, speak, save, and print</small>
+          </span>
+        </a>
+        <a class="rail-btn" href="/insights">
+          <span class="rail-btn-icon">Rx</span>
+          <span>
+            <strong>Pharmacy Intel</strong>
+            <small>Demand forecasting &amp; alerts</small>
+          </span>
+        </a>
+        <button class="rail-btn" type="button" id="printNavBtn">
+          <span class="rail-btn-icon">PDF</span>
+          <span>
+            <strong>Print PDF</strong>
+            <small>Export the active patient report</small>
+          </span>
+        </button>
+      </nav>
+
+      <div class="nav-support card">
+        <p class="eyebrow">Before Translation</p>
+        <p>Confirm the patient record here first, then move into live translation with the right session already loaded.</p>
+      </div>
+
+      <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true"></span>
+        <span id="themeToggleLabel">Dark mode</span>
+      </button>
+
+      <div class="rail-footer">
+        <p class="eyebrow">Intake First</p>
+        <p>Simple fields, clearer steps, and the same saved patient history behind the scenes.</p>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <header class="page-hero workspace-header card">
+        <div class="header-copy">
+          <p class="eyebrow">New Consultation</p>
+          <h2>Open the right patient session first</h2>
+          <p>Use the patient ID to resume a previous consultation, or create a new one and move straight into the translation workspace.</p>
+        </div>
+        <div class="header-actions">
+          <div class="session-badge" id="consultationBadge">No active patient</div>
+        </div>
+      </header>
+
+      <div class="consultation-grid">
+        <section class="card intake-card">
+          <div class="section-header compact">
+            <div>
+              <p class="eyebrow">Patient Access</p>
+              <h3>Consultation intake</h3>
+            </div>
+          </div>
+
+          <form class="patient-form" id="patientForm">
+            <label class="field">
+              <span class="field-label">Patient ID</span>
+              <span class="field-hint">Use the hospital or clinic identifier so future visits reopen the same session.</span>
+              <input id="patientCode" name="patient_code" type="text" placeholder="e.g. P001" required autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" />
+            </label>
+
+            <label class="field">
+              <span class="field-label">Patient Name</span>
+              <span class="field-hint">Enter the full name to make session search easier later.</span>
+              <input id="patientName" name="name" type="text" placeholder="e.g. Ramesh Kumar" required autocomplete="name" spellcheck="false" enterkeyhint="next" />
+            </label>
+
+            <label class="field">
+              <span class="field-label">Email Address</span>
+              <span class="field-hint">Used for patient contact details in the saved consultation record.</span>
+              <input id="patientEmail" name="email" type="email" placeholder="e.g. patient@example.com" required autocomplete="email" inputmode="email" spellcheck="false" enterkeyhint="go" />
+            </label>
+
+            <button class="primary-btn wide-btn" id="savePatientBtn" type="submit">Enter Translation Portal</button>
+          </form>
+        </section>
+
+        <section class="card summary-card summary-card-hero">
+          <div class="section-header compact">
+            <div>
+              <p class="eyebrow">Session Status</p>
+              <h3>Current patient</h3>
+            </div>
+          </div>
+
+          <div class="portal-note page-note" id="activePatientHint">
+            No active patient session selected yet.
+          </div>
+
+          <div class="chat-summary" id="consultationSummary">
+            Once the intake form is submitted, the translation workspace will open with that patient session loaded.
+          </div>
+
+          <div class="cta-row">
+            <button class="secondary-btn" id="continueWorkspaceBtn" type="button">Open workspace</button>
+            <a class="ghost-btn" href="/dashboard">Back to dashboard</a>
+          </div>
+
+          <div class="helper-list">
+            <div class="helper-item">
+              <strong>New patient</strong>
+              <span>Enter a new patient ID and the portal creates a fresh consultation record.</span>
+            </div>
+            <div class="helper-item">
+              <strong>Returning patient</strong>
+              <span>Reuse the same patient ID and the portal reopens that session with past history preserved.</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <section class="print-sheet" id="printSheet" aria-hidden="true"></section>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

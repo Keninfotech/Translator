@@ -1,0 +1,10 @@
+2026-05-13 15:29:51,527 | INFO | Starting Doctor-Patient Translator on http://localhost:8000
+INFO:     Started server process [25580]
+INFO:     Waiting for application startup.
+2026-05-13 15:29:51,654 | INFO | Loading en_to_indic model from models\en_to_indic on cpu…
+2026-05-13 15:29:52,783 | INFO | \u2705 en_to_indic model loaded.
+2026-05-13 15:29:52,785 | INFO | Loading indic_to_en model from models\indic_to_en on cpu…
+2026-05-13 15:29:53,540 | INFO | \u2705 indic_to_en model loaded.
+2026-05-13 15:29:53,542 | INFO | \U0001f680 Server ready — all models loaded.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)

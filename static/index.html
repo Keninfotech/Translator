@@ -1,0 +1,864 @@
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Doctor–Patient Translator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap">
+  <style>
+    :root {
+      --bg: #0f1117;
+      --bg2: #161a24;
+      --surface: #1c2130;
+      --surface2: #242838;
+      --border: #2d3347;
+      --border2: #3a4060;
+      --accent: #4f8ef7;
+      --accent-glow: rgba(79,142,247,0.18);
+      --accent2: #34d19d;
+      --accent2-glow: rgba(52,209,157,0.15);
+      --danger: #f75f5f;
+      --text: #e8eaf2;
+      --muted: #7a8299;
+      --dim: #4a5068;
+      --radius: 14px;
+      --font: 'DM Sans', sans-serif;
+      --mono: 'DM Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Noise texture overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative;
+      z-index: 10;
+      background: linear-gradient(135deg, #1a2035 0%, #141824 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--accent), #7b5cf5);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 20px rgba(79,142,247,0.3);
+      flex-shrink: 0;
+    }
+    header h1 { font-size: 1.05rem; font-weight: 600; color: var(--text); letter-spacing: -0.02em; }
+    header p  { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
+    .status-pill {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 0.72rem; color: var(--muted);
+      font-family: var(--mono);
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent2);
+      box-shadow: 0 0 8px var(--accent2);
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+    .dot.offline { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: none; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.85)} }
+
+    /* ── Main ── */
+    main {
+      position: relative; z-index: 1;
+      flex: 1;
+      display: flex; flex-direction: column; gap: 14px;
+      padding: 18px 20px 24px;
+      max-width: 880px; width: 100%; margin: 0 auto;
+    }
+
+    /* ── Role selector ── */
+    .role-bar {
+      display: grid; grid-template-columns: 1fr 1fr;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .role-btn {
+      padding: 13px 16px;
+      border: none; background: transparent;
+      font-family: var(--font); font-size: 0.88rem; font-weight: 500;
+      cursor: pointer; color: var(--muted);
+      display: flex; align-items: center; justify-content: center; gap: 9px;
+      transition: all 0.2s; position: relative;
+    }
+    .role-btn:first-child { border-right: 1px solid var(--border); }
+    .role-btn.active {
+      color: var(--text);
+      background: var(--surface2);
+    }
+    .role-btn.active::after {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px 2px 0 0;
+    }
+    .role-btn:first-child.active::after { background: var(--accent); }
+    .role-btn:last-child.active::after { background: var(--accent2); }
+
+    /* ── Lang bar ── */
+    .lang-bar {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 14px;
+    }
+    .lang-label { font-size: 0.68rem; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; flex-shrink: 0; }
+    .lang-select {
+      flex: 1; border: 1px solid var(--border2);
+      border-radius: 9px;
+      padding: 8px 30px 8px 11px;
+      font-family: var(--font); font-size: 0.88rem;
+      background: var(--surface2);
+      color: var(--text); cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%237a8299' d='M5 7L1 3h8z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 9px center;
+      transition: border-color 0.2s;
+    }
+    .lang-select:focus { outline: none; border-color: var(--accent); }
+    .swap-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 1px solid var(--border2); background: var(--surface2);
+      cursor: pointer; font-size: 1rem; color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.3s; flex-shrink: 0;
+    }
+    .swap-btn:hover { border-color: var(--accent); color: var(--accent); transform: rotate(180deg); }
+
+    /* ── Two-column layout ── */
+    .columns {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    }
+    @media (max-width: 600px) { .columns { grid-template-columns: 1fr; } }
+
+    /* ── Panel ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex; flex-direction: column;
+      overflow: hidden; position: relative;
+      transition: border-color 0.2s;
+    }
+    .panel.listening {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow), inset 0 0 30px var(--accent-glow);
+    }
+    .panel.listening-patient {
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px var(--accent2-glow), inset 0 0 30px var(--accent2-glow);
+    }
+    .panel-head {
+      padding: 10px 13px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex; align-items: center; gap: 7px;
+      font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .panel-head.doc { color: var(--accent); }
+    .panel-head.pat { color: var(--accent2); }
+    .panel-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .doc .panel-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .pat .panel-dot { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+
+    textarea {
+      flex: 1; border: none; outline: none; resize: none;
+      font-family: var(--font); font-size: 0.97rem; line-height: 1.7;
+      padding: 13px; background: transparent; color: var(--text);
+      min-height: 130px;
+    }
+    textarea::placeholder { color: var(--dim); }
+
+    .output-box {
+      flex: 1; padding: 13px;
+      font-size: 0.97rem; line-height: 1.7;
+      color: var(--muted); min-height: 130px;
+      display: flex; align-items: flex-start;
+    }
+    .output-box.has-text { color: var(--text); }
+    .output-placeholder { color: var(--dim); align-self: center; width: 100%; text-align: center; font-size: 0.85rem; }
+
+    .panel-foot {
+      padding: 7px 11px;
+      border-top: 1px solid var(--border);
+      background: var(--bg2);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .meta-text { font-family: var(--mono); font-size: 0.68rem; color: var(--dim); }
+    .icon-btn {
+      border: none; background: none; color: var(--dim);
+      cursor: pointer; font-family: var(--font); font-size: 0.72rem;
+      padding: 3px 8px; border-radius: 6px;
+      transition: all 0.15s; display: flex; align-items: center; gap: 4px;
+    }
+    .icon-btn:hover { background: var(--surface); color: var(--text); }
+
+    /* ── Mic button ── */
+    .mic-wrap {
+      display: flex; gap: 10px; align-items: stretch;
+    }
+    .mic-btn {
+      flex-shrink: 0;
+      width: 56px;
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      background: var(--surface);
+      cursor: pointer; font-size: 1.4rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s; position: relative; overflow: hidden;
+      color: var(--muted);
+    }
+    .mic-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+    .mic-btn.active-doc {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(79,142,247,0.5);
+      animation: mic-pulse-doc 1.2s ease-in-out infinite;
+    }
+    .mic-btn.active-pat {
+      background: var(--accent2);
+      border-color: var(--accent2);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(52,209,157,0.5);
+      animation: mic-pulse-pat 1.2s ease-in-out infinite;
+    }
+    @keyframes mic-pulse-doc {
+      0%,100%{box-shadow:0 0 20px rgba(79,142,247,0.4)}
+      50%{box-shadow:0 0 36px rgba(79,142,247,0.8)}
+    }
+    @keyframes mic-pulse-pat {
+      0%,100%{box-shadow:0 0 20px rgba(52,209,157,0.4)}
+      50%{box-shadow:0 0 36px rgba(52,209,157,0.8)}
+    }
+    .mic-ripple {
+      position: absolute; width: 100%; height: 100%;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      transform: scale(0); opacity: 0;
+      animation: ripple 1.2s ease-out infinite;
+    }
+    @keyframes ripple {
+      0%{transform:scale(0);opacity:0.6}
+      100%{transform:scale(2.5);opacity:0}
+    }
+
+    /* ── Translate btn ── */
+    .translate-btn {
+      flex: 1;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent) 0%, #6a7cf5 100%);
+      color: #fff; border: none; border-radius: var(--radius);
+      font-family: var(--font); font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; letter-spacing: 0.01em;
+      display: flex; align-items: center; justify-content: center; gap: 9px;
+      box-shadow: 0 4px 20px rgba(79,142,247,0.25);
+      transition: all 0.2s;
+    }
+    .translate-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 28px rgba(79,142,247,0.4);
+    }
+    .translate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── Live transcript indicator ── */
+    .interim-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 0.85rem; color: var(--muted);
+      display: none; align-items: center; gap: 10px;
+      min-height: 44px;
+    }
+    .interim-bar.visible { display: flex; }
+    .interim-text { flex: 1; font-style: italic; }
+    .waveform {
+      display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+    }
+    .wave-bar {
+      width: 3px; border-radius: 2px; background: var(--accent);
+      animation: wave 0.8s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.1s; background: #6a7cf5; }
+    .wave-bar:nth-child(3) { animation-delay: 0.2s; background: var(--accent2); }
+    .wave-bar:nth-child(4) { animation-delay: 0.3s; background: #6a7cf5; }
+    .wave-bar:nth-child(5) { animation-delay: 0.4s; background: var(--accent); }
+    @keyframes wave {
+      0%,100%{height:4px;opacity:0.4}
+      50%{height:18px;opacity:1}
+    }
+
+    /* ── Error ── */
+    .error-banner {
+      background: rgba(247,95,95,0.08); border: 1px solid rgba(247,95,95,0.25);
+      border-radius: var(--radius); padding: 10px 14px;
+      color: var(--danger); font-size: 0.84rem;
+      display: none; align-items: center; gap: 8px;
+    }
+    .error-banner.visible { display: flex; }
+
+    /* ── History ── */
+    .history-wrap { display: none; }
+    .history-wrap.visible { display: block; }
+    .history-label {
+      font-size: 0.68rem; font-weight: 600; color: var(--dim);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 0 4px 8px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .history-clear {
+      border: none; background: none; color: var(--dim); font-size: 0.72rem;
+      cursor: pointer; font-family: var(--font); padding: 2px 7px; border-radius: 5px;
+      transition: all 0.15s;
+    }
+    .history-clear:hover { color: var(--danger); background: rgba(247,95,95,0.1); }
+    .history-list { display: flex; flex-direction: column; gap: 6px; }
+    .history-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 13px;
+      font-size: 0.82rem; line-height: 1.5;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .history-item:hover { border-color: var(--border2); background: var(--surface2); }
+    .h-src { color: var(--dim); font-size: 0.75rem; margin-bottom: 2px; }
+    .h-tgt { color: var(--text); font-weight: 500; }
+    .h-meta { margin-top: 3px; font-size: 0.68rem; color: var(--dim); font-family: var(--mono); }
+
+    /* ── Spinner ── */
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* ── No mic fallback notice ── */
+    .no-mic-notice {
+      font-size: 0.75rem; color: var(--dim);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px;
+      display: none;
+    }
+    .no-mic-notice.visible { display: block; }
+  </style>
+  </head>
+  <body>
+
+  <header>
+    <div class="logo">🏥</div>
+    <div>
+      <h1>Doctor–Patient Translator</h1>
+      <p>English ↔ Kannada · Malayalam · Hindi · Tamil · Telugu — Local AI</p>
+    </div>
+    <div class="status-pill">
+      <div class="dot" id="dotEl"></div>
+      <span id="statusText">Connecting…</span>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Role selector -->
+    <div class="role-bar">
+      <button class="role-btn active" id="roleDoctor" onclick="setRole('doctor')">
+        👨‍⚕️ Doctor Speaking
+      </button>
+      <button class="role-btn" id="rolePatient" onclick="setRole('patient')">
+        🧑‍🦽 Patient Speaking
+      </button>
+    </div>
+
+    <!-- Language bar -->
+    <div class="lang-bar">
+      <span class="lang-label">From</span>
+      <select class="lang-select" id="srcLang">
+        <option value="english">English</option>
+        <option value="kannada">ಕನ್ನಡ Kannada</option>
+        <option value="malayalam">മലയാളം Malayalam</option>
+        <option value="hindi">हिन्दी Hindi</option>
+        <option value="tamil">தமிழ் Tamil</option>
+        <option value="telugu">తెలుగు Telugu</option>
+      </select>
+      <button class="swap-btn" onclick="swapLangs()" title="Swap">⇄</button>
+      <span class="lang-label">To</span>
+      <select class="lang-select" id="tgtLang">
+        <option value="kannada">ಕನ್ನಡ Kannada</option>
+        <option value="malayalam">മലയാളം Malayalam</option>
+        <option value="english">English</option>
+        <option value="hindi">हिन्दी Hindi</option>
+        <option value="tamil">தமிழ் Tamil</option>
+        <option value="telugu">తెలుగు Telugu</option>
+      </select>
+    </div>
+
+    <!-- Input + output panels -->
+    <div class="columns">
+      <!-- Input panel -->
+      <div class="panel" id="inputPanel">
+        <div class="panel-head doc" id="panelHead1">
+          <div class="panel-dot"></div>
+          <span id="panelLabel1">Doctor</span>
+        </div>
+        <textarea id="inputText"
+          placeholder="Type or speak…"
+          oninput="updateCount()"></textarea>
+        <div class="panel-foot">
+          <span class="meta-text" id="charCount">0 chars</span>
+          <button class="icon-btn" onclick="clearInput()">✕ Clear</button>
+        </div>
+      </div>
+
+      <!-- Output panel -->
+      <div class="panel" id="outputPanel">
+        <div class="panel-head pat" id="panelHead2">
+          <div class="panel-dot"></div>
+          <span id="panelLabel2">Patient</span>
+        </div>
+        <div class="output-box" id="outputBox">
+          <div class="output-placeholder" id="outputPlaceholder">Translation appears here…</div>
+        </div>
+        <div class="panel-foot">
+          <span class="meta-text" id="latencyLabel">—</span>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" onclick="speakResult()" id="ttsBtn" style="display:none;">🔊 Read</button>
+            <button class="icon-btn" onclick="copyResult()" id="copyBtn" style="display:none;">📋 Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live interim transcript -->
+    <div class="interim-bar" id="interimBar">
+      <div class="waveform">
+        <div class="wave-bar" style="height:4px"></div>
+        <div class="wave-bar" style="height:4px"></div>
+        <div class="wave-bar" style="height:4px"></div>
+        <div class="wave-bar" style="height:4px"></div>
+        <div class="wave-bar" style="height:4px"></div>
+      </div>
+      <span class="interim-text" id="interimText">Listening…</span>
+    </div>
+
+    <!-- Controls: mic + translate -->
+    <div class="mic-wrap">
+      <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Hold to speak (or click to toggle)">
+        🎙️
+      </button>
+      <button class="translate-btn" id="translateBtn" onclick="doTranslate()">
+        <span id="btnContent">⚡ Translate</span>
+      </button>
+    </div>
+
+    <!-- No mic notice -->
+    <div class="no-mic-notice" id="noMicNotice">
+      ℹ️ Your browser doesn't support Speech Recognition. Use Chrome or Edge for voice input.
+    </div>
+
+    <!-- Error -->
+    <div class="error-banner" id="errorBanner">⚠️ <span id="errorMsg"></span></div>
+
+    <!-- History -->
+    <div class="history-wrap" id="historyWrap">
+      <div class="history-label">
+        Recent
+        <button class="history-clear" onclick="clearHistory()">Clear all</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+
+  </main>
+
+  <script>
+  // ─────────────────────────────────────────────────────────
+  // Config
+  // ─────────────────────────────────────────────────────────
+  const API = window.location.origin;
+
+  const LANG_BCP47 = {
+    english:   "en-IN",
+    kannada:   "kn-IN",
+    malayalam: "ml-IN",
+    hindi:     "hi-IN",
+    tamil:     "ta-IN",
+    telugu:    "te-IN",
+  };
+
+  // ─────────────────────────────────────────────────────────
+  // State
+  // ─────────────────────────────────────────────────────────
+  let role        = "doctor";
+  let lastResult  = "";
+  let isListening = false;
+  let recognition = null;
+  let interimTimer = null;
+  let txHistory   = JSON.parse(localStorage.getItem("tx_history") || "[]");
+
+  // ─────────────────────────────────────────────────────────
+  // Health check
+  // ─────────────────────────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(2500) });
+      const d = await r.json();
+      document.getElementById("dotEl").className  = "dot";
+      document.getElementById("statusText").textContent = `Online · ${d.device.toUpperCase()}`;
+    } catch {
+      document.getElementById("dotEl").className  = "dot offline";
+      document.getElementById("statusText").textContent = "Server offline";
+    }
+  }
+  checkHealth();
+  setInterval(checkHealth, 10000);
+
+  // ─────────────────────────────────────────────────────────
+  // Role
+  // ─────────────────────────────────────────────────────────
+  function setRole(r) {
+    role = r;
+    const isDoc = r === "doctor";
+    document.getElementById("roleDoctor").classList.toggle("active", isDoc);
+    document.getElementById("rolePatient").classList.toggle("active", !isDoc);
+
+    // Input panel colouring
+    const ph1 = document.getElementById("panelHead1");
+    const ph2 = document.getElementById("panelHead2");
+    if (isDoc) {
+      ph1.className = "panel-head doc";
+      ph2.className = "panel-head pat";
+      document.getElementById("srcLang").value = "english";
+      document.getElementById("tgtLang").value = "kannada";
+      document.getElementById("panelLabel1").textContent = "Doctor (speaks)";
+      document.getElementById("panelLabel2").textContent = "Patient (hears)";
+    } else {
+      ph1.className = "panel-head pat";
+      ph2.className = "panel-head doc";
+      document.getElementById("srcLang").value = "kannada";
+      document.getElementById("tgtLang").value = "english";
+      document.getElementById("panelLabel1").textContent = "Patient (speaks)";
+      document.getElementById("panelLabel2").textContent = "Doctor (hears)";
+    }
+
+    if (isListening) stopListening();
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Language
+  // ─────────────────────────────────────────────────────────
+  function swapLangs() {
+    const s = document.getElementById("srcLang");
+    const t = document.getElementById("tgtLang");
+    [s.value, t.value] = [t.value, s.value];
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Speech Recognition
+  // ─────────────────────────────────────────────────────────
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    document.getElementById("noMicNotice").classList.add("visible");
+    document.getElementById("micBtn").style.display = "none";
+  }
+
+  function buildRecognition() {
+    if (!SpeechRecognition) return null;
+    const r = new SpeechRecognition();
+    const srcLang = document.getElementById("srcLang").value;
+    r.lang = LANG_BCP47[srcLang] || "en-IN";
+    r.continuous = false;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+
+    r.onstart = () => {
+      isListening = true;
+      const isDoc = role === "doctor";
+      document.getElementById("micBtn").className = isDoc ? "mic-btn active-doc" : "mic-btn active-pat";
+      document.getElementById("micBtn").innerHTML = `<div class="mic-ripple"></div>⏹`;
+      document.getElementById("interimBar").classList.add("visible");
+      document.getElementById("interimText").textContent = "Listening…";
+
+      const panel = document.getElementById("inputPanel");
+      panel.className = isDoc ? "panel listening" : "panel listening-patient";
+    };
+
+    r.onresult = (e) => {
+      let interim = "";
+      let final   = "";
+      for (const res of e.results) {
+        if (res.isFinal) final += res[0].transcript;
+        else             interim += res[0].transcript;
+      }
+      document.getElementById("interimText").textContent = interim || final || "Listening…";
+      if (final) {
+        document.getElementById("inputText").value = final;
+        updateCount();
+      }
+    };
+
+    r.onend = () => {
+      stopListening(false);
+      const text = document.getElementById("inputText").value.trim();
+      if (text) {
+        // Auto-translate right after speech ends — zero-click
+        doTranslate();
+      }
+    };
+
+    r.onerror = (e) => {
+      stopListening(false);
+      if (e.error !== "aborted" && e.error !== "no-speech") {
+        showError(`Microphone error: ${e.error}`);
+      }
+    };
+
+    return r;
+  }
+
+  function toggleMic() {
+    if (isListening) {
+      stopListening(true);
+    } else {
+      startListening();
+    }
+  }
+
+  function startListening() {
+    recognition = buildRecognition();
+    if (!recognition) return;
+    hideError();
+    try { recognition.start(); }
+    catch(e) { console.warn("Recognition already started"); }
+  }
+
+  function stopListening(abort = false) {
+    isListening = false;
+    document.getElementById("micBtn").className = "mic-btn";
+    document.getElementById("micBtn").innerHTML = "🎙️";
+    document.getElementById("interimBar").classList.remove("visible");
+    document.getElementById("inputPanel").className = "panel";
+    if (recognition) {
+      if (abort) recognition.abort();
+      recognition = null;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Translate
+  // ─────────────────────────────────────────────────────────
+  async function doTranslate() {
+    const text = document.getElementById("inputText").value.trim();
+    if (!text) return;
+
+    const src = document.getElementById("srcLang").value;
+    const tgt = document.getElementById("tgtLang").value;
+
+    if (src === tgt) { showError("Source and target languages must differ."); return; }
+
+    // Loading
+    const btn = document.getElementById("translateBtn");
+    btn.disabled = true;
+    document.getElementById("btnContent").innerHTML = `<div class="spinner"></div> Translating…`;
+    hideError();
+
+    try {
+      const res = await fetch(`${API}/translate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, source_lang: src, target_lang: tgt }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Translation failed");
+      }
+      const data = await res.json();
+      showResult(data.translated_text, data.latency_ms, src, tgt, text);
+    } catch(e) {
+      const msg = e.message.includes("fetch")
+        ? "Cannot reach server. Start it with: python server.py"
+        : e.message;
+      showError(msg);
+    } finally {
+      btn.disabled = false;
+      document.getElementById("btnContent").innerHTML = "⚡ Translate";
+    }
+  }
+
+  function showResult(text, latency, src, tgt, original) {
+    lastResult = text;
+    const box = document.getElementById("outputBox");
+    box.className = "output-box has-text";
+    box.innerHTML = `<span>${escHtml(text)}</span>`;
+
+    document.getElementById("latencyLabel").textContent = `⚡ ${Math.round(latency)}ms`;
+    document.getElementById("ttsBtn").style.display = "";
+    document.getElementById("copyBtn").style.display = "";
+
+    addHistory(original, text, src, tgt, latency);
+
+    // Auto-read aloud for maximum speed in clinic
+    speakResult();
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // TTS
+  // ─────────────────────────────────────────────────────────
+  function speakResult() {
+    if (!lastResult) return;
+    const tgt = document.getElementById("tgtLang").value;
+    const utter = new SpeechSynthesisUtterance(lastResult);
+    utter.lang = LANG_BCP47[tgt] || "en-IN";
+    utter.rate = 0.88;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utter);
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Copy
+  // ─────────────────────────────────────────────────────────
+  async function copyResult() {
+    if (!lastResult) return;
+    await navigator.clipboard.writeText(lastResult);
+    const btn = document.getElementById("copyBtn");
+    btn.textContent = "✅ Copied";
+    setTimeout(() => btn.innerHTML = "📋 Copy", 1500);
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Utilities
+  // ─────────────────────────────────────────────────────────
+  function updateCount() {
+    const n = document.getElementById("inputText").value.length;
+    document.getElementById("charCount").textContent = `${n} char${n!==1?"s":""}`;
+  }
+
+  function clearInput() {
+    document.getElementById("inputText").value = "";
+    updateCount();
+    const box = document.getElementById("outputBox");
+    box.className = "output-box";
+    box.innerHTML = `<div class="output-placeholder" id="outputPlaceholder">Translation appears here…</div>`;
+    document.getElementById("latencyLabel").textContent = "—";
+    document.getElementById("ttsBtn").style.display = "none";
+    document.getElementById("copyBtn").style.display = "none";
+    lastResult = "";
+    hideError();
+  }
+
+  function showError(msg) {
+    document.getElementById("errorMsg").textContent = msg;
+    document.getElementById("errorBanner").classList.add("visible");
+  }
+  function hideError() {
+    document.getElementById("errorBanner").classList.remove("visible");
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // History
+  // ─────────────────────────────────────────────────────────
+  function addHistory(src, tgt, srcLang, tgtLang, latency) {
+    txHistory.unshift({ src, tgt, srcLang, tgtLang, latency, time: Date.now() });
+    if (txHistory.length > 20) txHistory = txHistory.slice(0, 20);
+    localStorage.setItem("tx_history", JSON.stringify(txHistory));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const wrap = document.getElementById("historyWrap");
+    const list = document.getElementById("historyList");
+    if (!txHistory.length) { wrap.classList.remove("visible"); return; }
+    wrap.classList.add("visible");
+    list.innerHTML = txHistory.slice(0, 5).map((h, i) => `
+      <div class="history-item" onclick="reuseHistory(${i})">
+        <div class="h-src">${h.srcLang} → ${h.tgtLang} · ${h.src.slice(0,55)}${h.src.length>55?"…":""}</div>
+        <div class="h-tgt">${h.tgt.slice(0,75)}${h.tgt.length>75?"…":""}</div>
+        <div class="h-meta">⚡ ${Math.round(h.latency)}ms · ${timeAgo(h.time)}</div>
+      </div>
+    `).join("");
+  }
+
+  function reuseHistory(i) {
+    const h = txHistory[i];
+    document.getElementById("inputText").value = h.src;
+    document.getElementById("srcLang").value = h.srcLang;
+    document.getElementById("tgtLang").value = h.tgtLang;
+    updateCount();
+    showResult(h.tgt, h.latency, h.srcLang, h.tgtLang, h.src);
+  }
+
+  function clearHistory() {
+    txHistory = [];
+    localStorage.removeItem("tx_history");
+    renderHistory();
+  }
+
+  function timeAgo(ts) {
+    const s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60)   return `${s}s ago`;
+    if (s < 3600) return `${Math.floor(s/60)}m ago`;
+    return `${Math.floor(s/3600)}h ago`;
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Keyboard
+  // ─────────────────────────────────────────────────────────
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") doTranslate();
+    // Space bar toggles mic when not typing in textarea
+    if (e.code === "Space" && e.target !== document.getElementById("inputText")) {
+      e.preventDefault();
+      toggleMic();
+    }
+  });
+
+  // ─────────────────────────────────────────────────────────
+  // Init
+  // ─────────────────────────────────────────────────────────
+  renderHistory();
+  </script>
+  </body>
+  </html>
+4x
